@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Grade Calculator</title>
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: #ffffff;
+      color: #000000;
+      margin: 0;
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 28px;
+      margin-bottom: 4px;
+    }
+    h2 {
+      font-size: 20px;
+      margin-top: 0;
+    }
+    .note {
+      color: #555555;
+      margin-top: 0;
+    }
+    .box {
+      border: 1px solid #cccccc;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      margin-top: 12px;
+      font-weight: bold;
+    }
+    input {
+      width: 100%;
+      padding: 8px;
+      font-size: 16px;
+      border: 1px solid #999999;
+      box-sizing: border-box;
+    }
+    button {
+      margin-top: 14px;
+      padding: 8px 18px;
+      font-size: 16px;
+      background: #f0f0f0;
+      border: 1px solid #999999;
+      cursor: pointer;
+    }
+    .error {
+      color: #cc0000;
+      font-weight: bold;
+      min-height: 1.5em;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px;
+      border: 1px solid #cccccc;
+    }
+    th {
+      background: #f5f5f5;
+    }
+    .trace {
+      font-family: "Courier New", monospace;
+      font-size: 14px;
+      max-height: 240px;
+      overflow: auto;
+    }
+    .trace .error {
+      font-weight: normal;
+      min-height: 0;
+    }
+    .footer {
+      text-align: center;
+      color: #555555;
+      font-size: 14px;
+      border-top: 1px solid #cccccc;
+      padding-top: 12px;
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Student Grade Calculator</h1>
+    <p class="note">CS111 Course Project</p>
+
+    <div id="stage"></div>
+
+    <div class="box">
+      <h2>Program steps</h2>
+      <div class="trace" id="trace"></div>
+    </div>
+
+    <p class="footer">All rights reserved to Group 6 &copy; 2026</p>
+  </div>
+
+  <script>
+    // ---------- Constants ----------
+    var MIN_SCORE = 0;
+    var MAX_SCORE = 100;
+    var MAX_COURSES = 10;
+    var PASS_MARK = 60;
+
+    var stage = document.getElementById("stage");
+    var traceBox = document.getElementById("trace");
+    var state;   // name, number of courses, current course, scores
+    var steps;   // list of messages shown in "Program steps"
+
+    // ---------- Functions that return a value ----------
+    function calculateGrade(s) {
+      if (s >= 90) {
+        return "A";
+      } else if (s >= 80) {
+        return "B";
+      } else if (s >= 70) {
+        return "C";
+      } else if (s >= PASS_MARK) {
+        return "D";
+      } else {
+        return "F";
+      }
+    }
+
+    function isValidCount(n) {
+      return Number.isInteger(n) && n >= 1 && n <= MAX_COURSES;
+    }
+
+    function isValidScore(s) {
+      return !isNaN(s) && s >= MIN_SCORE && s <= MAX_SCORE;
+    }
+
+    function toNumber(text) {
+      if (text.trim() === "") {
+        return NaN;
+      }
+      return Number(text);
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // ---------- Program steps panel ----------
+    function addStep(text, isError) {
+      steps.push({ text: text, error: isError });
+      drawSteps();
+    }
+
+    function drawSteps() {
+      var html = "";
+      for (var i = 0; i < steps.length; i++) {
+        var cls = steps[i].error ? "error" : "";
+        html += "<div class='" + cls + "'>" + escapeHtml(steps[i].text) +
+                "</div>";
+      }
+      traceBox.innerHTML = html || "<div>No steps yet.</div>";
+      traceBox.scrollTop = traceBox.scrollHeight;
+    }
+
+    // ---------- Step 1: name and number of courses ----------
+    function showSetup(error) {
+      stage.innerHTML =
+        "<div class='box'>" +
+        "<h2>Step 1: Student and courses</h2>" +
+        "<label for='name'>Student name</label>" +
+        "<input id='name' value='" + escapeHtml(state.name) + "'>" +
+        "<label for='count'>Number of courses (1 to 10)</label>" +
+        "<input id='count' inputmode='numeric'>" +
+        "<p class='error'>" + error + "</p>" +
+        "<button id='start'>Start</button>" +
+        "</div>";
+
+      var countInput = document.getElementById("count");
+
+      function start() {
+        state.name = document.getElementById("name").value.trim();
+        if (state.name === "") {
+          state.name = "Student";
+        }
+        var n = toNumber(countInput.value);
+        if (!isValidCount(n)) {
+          addStep("getValidCount(): input '" + countInput.value +
+                  "' -> Invalid number of courses.", true);
+          showSetup("Invalid number of courses.");
+          document.getElementById("count").focus();
+          return;
+        }
+        state.n = n;
+        addStep("Input studentName = " + state.name, false);
+        addStep("getValidCount() -> " + n, false);
+        showScore("");
+      }
+
+      document.getElementById("start").onclick = start;
+      countInput.onkeydown = function (e) {
+        if (e.key === "Enter") { start(); }
+      };
+    }
+
+    // ---------- Step 2: one score per course (the loop) ----------
+    function showScore(error) {
+      var label = (state.i < state.n) ? "Next course" : "Show result";
+      stage.innerHTML =
+        "<div class='box'>" +
+        "<p class='note'>Course " + state.i + " of " + state.n + "</p>" +
+        "<h2>Step 2: Enter the score</h2>" +
+        "<label for='score'>Score for course " + state.i +
+        " (0 to 100)</label>" +
+        "<input id='score' inputmode='decimal'>" +
+        "<p class='error'>" + error + "</p>" +
+        "<button id='next'>" + label + "</button>" +
+        "</div>";
+
+      var scoreInput = document.getElementById("score");
+      scoreInput.focus();
+
+      function next() {
+        var s = toNumber(scoreInput.value);
+        if (!isValidScore(s)) {
+          addStep("getValidScore(" + state.i + "): input '" +
+                  scoreInput.value + "' -> Invalid score.", true);
+          showScore("Invalid score.");
+          return;
+        }
+        addStep("getValidScore(" + state.i + ") -> " + s, false);
+        addStep("calculateGrade(" + s + ") -> " + calculateGrade(s), false);
+        state.scores.push(s);
+
+        if (state.i < state.n) {
+          state.i = state.i + 1;
+          showScore("");
+        } else {
+          showResult();
+        }
+      }
+
+      document.getElementById("next").onclick = next;
+      scoreInput.onkeydown = function (e) {
+        if (e.key === "Enter") { next(); }
+      };
+    }
+
+    // ---------- Result ----------
+    function showResult() {
+      var total = 0;
+      var highest = 0;
+      var passed = 0;
+
+      for (var i = 0; i < state.scores.length; i++) {
+        total = total + state.scores[i];
+        if (state.scores[i] > highest) {
+          highest = state.scores[i];
+        }
+        if (state.scores[i] >= PASS_MARK) {
+          passed = passed + 1;
+        }
+      }
+
+      var average = total / state.n;
+      var finalGrade = calculateGrade(average);
+      addStep("average = " + total + " / " + state.n + " = " +
+              average.toFixed(2), false);
+      addStep("calculateGrade(" + average.toFixed(2) + ") -> " + finalGrade,
+              false);
+
+      var message = (passed === state.n)
+        ? "All courses passed."
+        : "Some courses need improvement.";
+
+      var rows = "";
+      for (var j = 0; j < state.scores.length; j++) {
+        rows += "<tr><td>" + (j + 1) + "</td><td>" + state.scores[j] +
+                "</td><td>" + calculateGrade(state.scores[j]) + "</td></tr>";
+      }
+
+      stage.innerHTML =
+        "<div class='box'>" +
+        "<h2>Result for " + escapeHtml(state.name) + "</h2>" +
+        "<p>Average: <b>" + average.toFixed(2) + "</b><br>" +
+        "Final grade: <b>" + finalGrade + "</b><br>" +
+        "Highest score: <b>" + highest + "</b><br>" +
+        "Courses passed: <b>" + passed + " of " + state.n + "</b></p>" +
+        "<p><b>" + message + "</b></p>" +
+        "<table><tr><th>Course</th><th>Score</th><th>Grade</th></tr>" +
+        rows + "</table>" +
+        "<button id='again'>Start over</button>" +
+        "</div>";
+
+      document.getElementById("again").onclick = reset;
+    }
+
+    // ---------- Start / restart ----------
+    function reset() {
+      state = { name: "", n: 0, i: 1, scores: [] };
+      steps = [];
+      drawSteps();
+      showSetup("");
+    }
+
+    reset();
+  </script>
+</body>
+</html>
